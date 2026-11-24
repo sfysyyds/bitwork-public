@@ -21,6 +21,11 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      discussions: write
+      pages: write
+      id-token: write
     steps:
       - name: Check out public site source
         uses: actions/checkout@v6
@@ -45,6 +50,10 @@ jobs:
           PUBLISH_ID: ${{ inputs.publish_id || github.sha }}
           GITHUB_TOKEN: ${{ github.token }}
         run: npm run snapshot
+      - name: Synchronize resource discussions
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/sync-community-discussions.mjs
       - name: Build and verify static site
         env:
           VITE_WORKBENCH_HOST: https://work.bitwork.top

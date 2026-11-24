@@ -10,14 +10,16 @@ const origin = "https://bitwork.top";
 const base = process.env.PAGES_BASE_PATH || "/bitwork-public/";
 const decode = value => value.replace(/&(?:amp|lt|gt|quot|#39|#x27);/g, entity => ({ "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&#x27;": "'" })[entity]);
 const normalized = value => value.replace(/\s+/g, " ").trim();
-const routes = ["", "resources/", ...items.map(item => `resources/${item.id}/`)];
+const routes = ["", "resources/", "account/", "feedback/", "profile/", ...items.map(item => `resources/${item.id}/`)];
+const noindexRoutes = new Set(["account/", "feedback/", "profile/"]);
+const sitemapRoutes = routes.filter(route => !noindexRoutes.has(route));
 try {
   const robots = await readFile(path.join(dist, "robots.txt"), "utf8");
   assert.match(robots, /User-agent: \*\nAllow: \/\n/);
   assert.ok(robots.includes(`Sitemap: ${origin}${base}sitemap.xml`));
   assert.doesNotMatch(robots, /^Disallow:\s*\/\s*$/m);
   const sitemap = await readFile(path.join(dist, "sitemap.xml"), "utf8");
-  assert.deepEqual([...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(match => decode(match[1])).sort(), routes.map(route => origin + base + route).sort());
+  assert.deepEqual([...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(match => decode(match[1])).sort(), sitemapRoutes.map(route => origin + base + route).sort());
   const titles = [];
   for (const route of routes) {
     const html = await readFile(path.join(dist, route, "index.html"), "utf8");
@@ -25,8 +27,8 @@ try {
     assert.equal([...head.matchAll(/rel="canonical"/g)].length, 1);
     assert.ok(head.includes(`href="${origin}${base}${route}"`));
     assert.match(head, /name="description" content="[^"]+"/);
-    assert.match(head, /name="robots" content="index, follow, max-image-preview:large"/);
-    assert.doesNotMatch(head, /noindex|nofollow/i);
+    if (noindexRoutes.has(route)) assert.match(head, /name="robots" content="noindex, follow"/);
+    else { assert.match(head, /name="robots" content="index, follow, max-image-preview:large"/); assert.doesNotMatch(head, /noindex|nofollow/i); }
     titles.push(decode(head.match(/<title>(.*?)<\/title>/s)?.[1] || ""));
     assert.ok(titles.at(-1));
     assert.match(titles.at(-1), /新位元汉化组/);
@@ -42,7 +44,7 @@ try {
     const text = normalized(decode(body.replace(/<[^>]*>/g, " ")));
     assert.equal([...body.matchAll(/<h1(?:\s|>)/g)].length, 1, `${route || "/"} must have exactly one H1`);
     assert.match(text, /THE NEW BIT/);
-    assert.match(text, /新位元汉化组/);
+    if (!noindexRoutes.has(route)) assert.match(text, /新位元汉化组/);
     if (!route) assert.doesNotMatch(body, /class="landing-projects"/);
     if (route === "resources/") for (const item of items) assert.ok(body.includes(`resources/${item.id}/`));
     assert.doesNotMatch(body, /<script\b/i);

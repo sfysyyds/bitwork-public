@@ -25,6 +25,9 @@ export default defineConfig({
       input: {
         home: resolve(root, "index.html"),
         resources: resolve(root, "resources/index.html"),
+        account: resolve(root, "account/index.html"),
+        feedback: resolve(root, "feedback/index.html"),
+        profile: resolve(root, "profile/index.html"),
         ...Object.fromEntries(detailPages.map(([id, path]) => [`detail-${id}`, path])),
       },
     },

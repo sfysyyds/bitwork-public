@@ -18,6 +18,9 @@ export default function seoPages({ root, base, updatedAt }) {
       pages = [
         { file: "index.html", route: "", title: "新位元汉化组 THE NEW BIT｜汉化补丁下载", description: `新位元汉化组（THE NEW BIT）的汉化作品发布站。浏览${items.map(item => item.english ? `${item.title}（${item.english}）` : item.title).join("、") || "已发布作品"}的中文汉化补丁，查看版本、游戏截图、安装说明与更新记录。` },
         { file: "resources/index.html", route: "resources/", title: "汉化补丁下载与作品目录｜新位元汉化组", description: `新位元汉化组已发布的${items.map(item => item.english ? `${item.title}（${item.english}）` : item.title).join("、") || "游戏"}汉化补丁。按作品查看补丁下载、当前版本、游戏截图、安装说明和更新记录。` },
+        { file: "account/index.html", route: "account/", title: "账号与社区｜新位元汉化组", description: "通过 GitHub 参与社区；内部成员使用管理员创建的 Bitwork 账号登录工作台。", noindex: true },
+        { file: "feedback/index.html", route: "feedback/", title: "意见反馈｜新位元汉化组", description: "查看和提交汉化资源的错误反馈与建议。", noindex: true },
+        { file: "profile/index.html", route: "profile/", title: "社区成员｜新位元汉化组", description: "查看 GitHub 社区成员的公开资料与参与记录。", noindex: true },
         ...items.map(item => {
           const name = `${item.title}${item.english ? `（${item.english}）` : ""}`;
           const version = item.version?.trim() ? ` ${item.version.trim()}` : "";
@@ -52,7 +55,7 @@ export default function seoPages({ root, base, updatedAt }) {
       const tags = [
         { tag: "link", attrs: { rel: "icon", type: "image/png", sizes: "96x96", href: `${origin}${base}favicon-96.png` } },
         { tag: "meta", attrs: { name: "description", content: page.description } },
-        { tag: "meta", attrs: { name: "robots", content: "index, follow, max-image-preview:large" } },
+        { tag: "meta", attrs: { name: "robots", content: page.noindex ? "noindex, follow" : "index, follow, max-image-preview:large" } },
         { tag: "link", attrs: { rel: "canonical", href: page.url } },
         ...Object.entries({ "og:type": "website", "og:site_name": "新位元汉化组 THE NEW BIT", "og:locale": "zh_CN", "og:title": page.title, "og:description": page.description, "og:url": page.url, ...(image ? { "og:image": image, "og:image:alt": `${page.item.title}封面` } : {}) }).map(([property, content]) => ({ tag: "meta", attrs: { property, content } })),
         { tag: "meta", attrs: { name: "twitter:card", content: image ? "summary_large_image" : "summary" } },
@@ -65,7 +68,7 @@ export default function seoPages({ root, base, updatedAt }) {
     },
     generateBundle() {
       this.emitFile({ type: "asset", fileName: "robots.txt", source: `User-agent: *\nAllow: /\nSitemap: ${origin}${base}sitemap.xml\n` });
-      this.emitFile({ type: "asset", fileName: "sitemap.xml", source: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map(page => `  <url><loc>${escape(page.url)}</loc></url>`).join("\n")}\n</urlset>\n` });
+      this.emitFile({ type: "asset", fileName: "sitemap.xml", source: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.filter(page => !page.noindex).map(page => `  <url><loc>${escape(page.url)}</loc></url>`).join("\n")}\n</urlset>\n` });
     },
   };
 }

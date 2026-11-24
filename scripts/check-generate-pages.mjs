@@ -13,6 +13,8 @@ try {
   await mkdir(path.join(temp, "scripts"), { recursive: true });
   await mkdir(path.join(temp, "src/data"), { recursive: true });
   await mkdir(path.join(temp, "resources", id), { recursive: true });
+  await writeFile(path.join(temp, "index.html"), "<main>community shell</main>");
+  for (const route of ["account", "feedback", "profile"]) await mkdir(path.join(temp, route), { recursive: true });
   await cp(path.join(sourceRoot, "scripts/generate-pages.mjs"), path.join(temp, "scripts/generate-pages.mjs"));
   await writeFile(path.join(temp, "src/data/resources.json"), JSON.stringify({ items: [{ id }] }));
   const template = path.join(temp, "resources/index.html");
@@ -34,6 +36,11 @@ try {
   assert.equal(await readFile(route, "utf8"), secondOutput, "Repeated output must be deterministic.");
   assert.notEqual(firstOutput, secondOutput);
   assert.deepEqual((await readdir(path.join(temp, "resources", id))).sort(), ["index.html"]);
+  for (const name of ["account", "feedback", "profile"]) {
+    const output = await readFile(path.join(temp, name, "index.html"), "utf8");
+    assert.match(output, /generated public community route/);
+    assert.match(output, /community shell/);
+  }
 
   const authoredId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
   const authoredDir = path.join(temp, "resources", authoredId);
@@ -45,7 +52,13 @@ try {
   assert.notEqual(protectedRun.status, 0, "Hand-authored routes must not be overwritten.");
   assert.equal(await readFile(authoredRoute, "utf8"), "hand-authored page");
   assert.ok(protectedRun.stderr.includes("Refusing to replace a non-generated route"));
-  console.log(JSON.stringify({ templateRefresh: true, deterministicRepeat: true, authoredRouteProtected: true, staleRouteRefreshed: secondOutput.includes("template two") }));
+  const unauthorizedCommunityRoute = path.join(temp, "profile", "index.html");
+  await writeFile(unauthorizedCommunityRoute, "hand-authored route");
+  const communityProtected = run();
+  assert.notEqual(communityProtected.status, 0, "Hand-authored community routes must not be overwritten.");
+  assert.equal(await readFile(unauthorizedCommunityRoute, "utf8"), "hand-authored route");
+  assert.ok(communityProtected.stderr.includes("Refusing to replace a non-generated community route"));
+  console.log(JSON.stringify({ templateRefresh: true, deterministicRepeat: true, authoredRouteProtected: true, communityRouteProtected: true, staleRouteRefreshed: secondOutput.includes("template two") }));
 } finally {
   await rm(temp, { recursive: true, force: true });
 }

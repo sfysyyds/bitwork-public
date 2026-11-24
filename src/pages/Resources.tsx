@@ -7,6 +7,7 @@ import { trackPublicView } from "../site-analytics";
 import type { ResourceItem } from "../types";
 import snapshot from "../data/resources.json";
 import { resourceImageProps } from "../resource-images";
+import AccountMenu from "../components/AccountMenu";
 import "../styles/resources.css";
 
 const items = snapshot.items as ResourceItem[];
@@ -17,7 +18,7 @@ export default function Resources({ id }: { id?: string }) {
   const base = sitePath();
   useEffect(() => (!isDetail ? trackPublicView("catalog") : undefined), [isDetail]);
   return <main className="resources-page">
-    <header className="resources-header"><Brand/><a href={isDetail ? sitePath("resources/") : sitePath()} className="resources-home">←{isDetail ? "作品目录" : "首页"}</a></header>
+    <header className="resources-header"><Brand/><div className="resource-header-actions"><a href={sitePath("feedback/")} className="resources-home">反馈</a><AccountMenu/><a href={isDetail ? sitePath("resources/") : sitePath()} className="resources-home">←{isDetail ? "作品目录" : "首页"}</a></div></header>
     {isDetail ? activeResource ? <ResourceArticle resource={activeResource}/> : <div className="resources-state"><h1>未找到这项资源</h1><p>作品不存在，或尚未公开发布。</p><a href={sitePath("resources/")} className="resources-home">←返回资源目录</a></div> : <>
       <section className="resources-intro"><h1>汉化资源</h1><p>团队齐心合力之作</p></section>
       <div className="resources-list-heading"><h2>作品目录</h2><span>{items.length} 项</span></div>

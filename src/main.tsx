@@ -7,9 +7,14 @@ import "./styles/control-reveal.css";
 
 async function start() {
   const route = pageRoute(window.location.pathname);
-  const { default: Page } = route.home ? await import("./pages/Home") : await import("./pages/Resources");
   const root = document.getElementById("root")!;
-  const app = <PageFrame home={route.home}><Page id={route.id}/></PageFrame>;
+  let page;
+  if (route.kind === "home") { const { default: Page } = await import("./pages/Home"); page = <Page/>; }
+  else if (route.kind === "account") { const { default: Page } = await import("./pages/Account"); page = <Page/>; }
+  else if (route.kind === "feedback") { const { default: Page } = await import("./pages/Feedback"); page = <Page/>; }
+  else if (route.kind === "profile") { const { default: Page } = await import("./pages/Profile"); page = <Page/>; }
+  else { const { default: Page } = await import("./pages/Resources"); page = <Page id={route.kind === "resource-detail" ? route.id : undefined}/>; }
+  const app = <PageFrame home={route.kind === "home"}>{page}</PageFrame>;
   if (root.dataset.prerendered === "true") hydrateRoot(root, app);
   else createRoot(root).render(app);
 }

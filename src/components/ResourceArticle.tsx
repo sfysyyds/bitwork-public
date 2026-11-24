@@ -7,6 +7,8 @@ import { trackPublicView } from "../site-analytics";
 import type { ResourceItem } from "../types";
 import { sitePath } from "../site-path";
 import { fullImageSrc, resourceImageProps } from "../resource-images";
+import "../styles/community.css";
+import ResourceDiscussion from "../community/ResourceDiscussion";
 
 export function resourceMediaUrl(value: string | undefined) {
   const url = value?.trim();
@@ -113,6 +115,7 @@ export default function ResourceArticle({ resource }: { resource: ResourceItem }
         {leadSections.map(section => <a key={section.id} href={`#${section.id}`}>{section.title}</a>)}
         {shots.length > 0 && <a href="#screenshots">游戏截图</a>}
         {otherSections.map(section => <a key={section.id} href={`#${section.id}`}>{section.title}</a>)}
+        <a href="#comments">作品讨论</a>
       </nav>
       <div className="resource-article-body">
         {leadSections.map(section => <Section key={section.id} id={section.id} title={section.title}>{section.content}</Section>)}
@@ -132,6 +135,8 @@ export default function ResourceArticle({ resource }: { resource: ResourceItem }
         {otherSections.map(section => <Section key={section.id} id={section.id} title={section.title} installationGuide={section.id === "installation" && resource.id === "ba2d4574-c048-4207-a238-bd242a64b91d"}>{section.content}</Section>)}
       </div>
     </div>}
+
+    <ResourceDiscussion resourceId={resource.id}/>
 
     <dialog className="resource-lightbox" ref={dialogRef} aria-label="截图预览" onClose={() => { galleryTrigger.current?.focus(); galleryTrigger.current = null; }} onKeyDown={event => {
       if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
