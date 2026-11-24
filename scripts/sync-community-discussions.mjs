@@ -7,7 +7,10 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const repositoryName = "sfysyyds/bitwork-public";
 const categoryName = "作品评论";
 const markerPrefix = "<!-- bitwork-resource:";
-const trustedAuthors = new Set(["sfysyyds", "github-actions[bot]"].map(value => value.toLowerCase()));
+function trustedAuthor(author) {
+  const login = String(author?.login ?? "").toLowerCase();
+  return login === "sfysyyds" || author?.__typename === "Bot" && (login === "github-actions" || login === "github-actions[bot]");
+}
 const maxPages = 10;
 
 export async function syncCommunityDiscussions({ owner, repo, catalog, graphql }) {
@@ -39,7 +42,7 @@ export async function syncCommunityDiscussions({ owner, repo, catalog, graphql }
     const result = await graphql(`query($owner:String!, $name:String!, $categoryId:ID!, $after:String) {
       repository(owner:$owner, name:$name) {
         discussions(first:100, after:$after, categoryId:$categoryId, orderBy:{field:CREATED_AT, direction:DESC}) {
-          nodes { id number title body url author { login } category { id name } }
+          nodes { id number title body url author { __typename login } category { id name } }
           pageInfo { hasNextPage endCursor }
         }
       }
@@ -57,7 +60,7 @@ export async function syncCommunityDiscussions({ owner, repo, catalog, graphql }
   const byResource = new Map();
   for (const discussion of discussions) {
     const match = discussion.body?.match(/<!-- bitwork-resource:([a-f0-9-]{36}) -->/i);
-    if (!match || !trustedAuthors.has(String(discussion.author?.login ?? "").toLowerCase())) continue;
+    if (!match || !trustedAuthor(discussion.author)) continue;
     const id = match[1].toLowerCase();
     if (!known.has(id)) continue;
     assert.equal(discussion.category?.id, category.id, `Existing resource discussion ${discussion.number} is outside the '${categoryName}' category`);
@@ -75,19 +78,19 @@ export async function syncCommunityDiscussions({ owner, repo, catalog, graphql }
     if (!discussion) {
       const result = await graphql(`mutation($repositoryId:ID!, $categoryId:ID!, $title:String!, $body:String!) {
         createDiscussion(input:{repositoryId:$repositoryId, categoryId:$categoryId, title:$title, body:$body}) {
-          discussion { id number title body url author { login } category { id name } }
+          discussion { id number title body url author { __typename login } category { id name } }
         }
       }`, { repositoryId: repository.id, categoryId: category.id, title, body });
       discussion = result.createDiscussion?.discussion;
       assert.ok(discussion?.id && discussion.number && discussion.url, "GitHub did not return the created discussion");
-      assert.ok(trustedAuthors.has(String(discussion.author?.login ?? "").toLowerCase()), "Created discussion has an unexpected author");
+      assert.ok(trustedAuthor(discussion.author), "Created discussion has an unexpected author");
       assert.equal(discussion.category?.id, category.id, "Created discussion was not placed in the approved category");
       created++;
     } else if (discussion.title !== title || discussion.body !== body) {
       assert.equal(discussion.category?.id, category.id, "Refusing to update a discussion outside the approved category");
       const result = await graphql(`mutation($discussionId:ID!, $title:String!, $body:String!) {
         updateDiscussion(input:{discussionId:$discussionId, title:$title, body:$body}) {
-          discussion { id number title body url author { login } category { id name } }
+          discussion { id number title body url author { __typename login } category { id name } }
         }
       }`, { discussionId: discussion.id, title, body });
       discussion = result.updateDiscussion?.discussion;
