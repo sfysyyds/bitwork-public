@@ -27,5 +27,10 @@ export function usePendingComposer<T>(key: string, initial: T) {
   function complete(reset: T = initial) {
     clearPendingWrite(`${key}:pending`); setPending(null); setDraft(reset);
   }
-  return { draft: ready ? draft : initial, setDraft: setDraft as Dispatch<SetStateAction<T>>, pending: ready ? pending : null, ready, locked: !!pending?.uncertain, prepare, failed, complete };
+  function discard(reset: T = initial) {
+    clearPendingWrite(`${key}:pending`);
+    try { sessionStorage.removeItem(`${key}:draft`); } catch { /* Storage may be unavailable. */ }
+    setPending(null); setDraft(reset);
+  }
+  return { draft: ready ? draft : initial, setDraft: setDraft as Dispatch<SetStateAction<T>>, pending: ready ? pending : null, ready, locked: !!pending?.uncertain, prepare, failed, complete, discard };
 }

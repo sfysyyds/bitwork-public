@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import { ArrowUpRight, GitFork, MessageCircle, UserRound } from "lucide-react";
 import AccountMenu from "../components/AccountMenu";
 import { Brand } from "../components/Brand";
+import { UserAvatar } from "../community/AuthorBadge";
 import MarkdownText from "../community/MarkdownText";
-import { communityRequest, type CommunityPost, type FeedbackIssue, type GitHubUser } from "../community/api";
+import { communityRequest, plainExcerpt, type CommunityPost, type FeedbackIssue, type GitHubUser } from "../community/api";
 import { sitePath } from "../site-path";
 import "../styles/community.css";
 
@@ -40,13 +41,16 @@ export default function ProfilePage() {
     {loading && <p className="community-notice" role="status">正在读取公开资料…</p>}
     {error && <div className="community-notice is-error" role="alert">{error}<a href={sitePath("feedback/")}>返回社区</a></div>}
     {user && <>
-      <section className="community-card community-public-profile"><img src={user.avatarUrl} alt={`${user.login} 的 GitHub 头像`} width={88} height={88}/><div><p className="community-kicker">GITHUB MEMBER · #{user.id}</p><h2>{user.name || user.login}</h2><a href={user.url} target="_blank" rel="noopener noreferrer">@{user.login}<ArrowUpRight size={15}/></a>{user.bio && <p>{user.bio}</p>}</div></section>
+      <section className="community-card community-public-profile"><UserAvatar user={user} size={88}/><div><p className="community-kicker">GITHUB MEMBER · #{user.id}</p><h2>{user.name || user.login}</h2><a href={user.url} target="_blank" rel="noopener noreferrer">@{user.login}<ArrowUpRight size={15}/></a>{user.bio && <p>{user.bio}</p>}</div></section>
       <div className="community-profile-columns">
         <section className="community-section"><div className="community-section-title"><h2><GitFork size={18}/>提交的反馈</h2><span>{profile.feedback.length}</span></div>
-          <div className="community-issue-list">{profile.feedback.map(issue => <article className="community-card community-issue-row" key={issue.id}><div><span className="community-kicker">#{issue.number} · {issue.state}</span><a className="community-issue-title" href={`${sitePath("feedback/")}?issue=${issue.number}`}>{issue.title}</a><span className="community-issue-excerpt">{issue.body}</span><time>{date(issue.createdAt)}</time></div><ArrowUpRight size={17}/></article>)}{!profile.feedback.length && <p className="community-empty">暂无公开反馈。</p>}</div>
+          <div className="community-issue-list">{profile.feedback.map(issue => <article className="community-card community-issue-row" key={issue.id}><div><span className="community-kicker">#{issue.number} · {issue.state}</span><a className="community-issue-title" href={`${sitePath("feedback/")}?issue=${issue.number}`}>{issue.title}</a><span className="community-issue-excerpt">{plainExcerpt(issue.body) || "无补充说明"}</span><time>{date(issue.createdAt)}</time></div><ArrowUpRight size={17}/></article>)}{!profile.feedback.length && <p className="community-empty">暂无公开反馈。</p>}</div>
         </section>
         <section className="community-section"><div className="community-section-title"><h2><MessageCircle size={18}/>参与的讨论</h2><span>{profile.comments.length}</span></div>
-          <div className="community-post-list">{profile.comments.map(post => <article className="community-card community-post" key={post.id}><p className="community-byline"><time>{date(post.createdAt)}</time>{post.url && <a href={post.url} target="_blank" rel="noopener noreferrer">查看 GitHub 原帖<ArrowUpRight size={14}/></a>}</p><MarkdownText>{post.body}</MarkdownText></article>)}{!profile.comments.length && <p className="community-empty">暂无公开讨论。</p>}</div>
+          <div className="community-post-list">{profile.comments.map(post => {
+            const localDiscussionHref = post.resourceId ? `${sitePath(`resources/${encodeURIComponent(post.resourceId)}/`)}#comments` : "";
+            return <article className="community-card community-post" key={post.id}><p className="community-byline"><time>{date(post.createdAt)}</time>{post.discussionTitle && (localDiscussionHref ? <a className="community-discussion-ref" href={localDiscussionHref} title={post.discussionTitle}>{post.discussionTitle}</a> : <span className="community-discussion-ref" title={post.discussionTitle}>{post.discussionTitle}</span>)}{post.url && <a href={post.url} target="_blank" rel="noopener noreferrer">GitHub 原帖<ArrowUpRight size={14}/></a>}</p><MarkdownText>{post.body}</MarkdownText></article>;
+          })}{!profile.comments.length && <p className="community-empty">暂无公开讨论。</p>}</div>
         </section>
       </div>
       {profile.nextCursor && <div className="community-profile-more"><button className="community-button secondary" type="button" disabled={loading} onClick={() => void loadMore()}>{loading ? "正在读取…" : "加载更多参与记录"}</button></div>}

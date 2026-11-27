@@ -26,6 +26,8 @@ export type CommunityPost = {
   replyTo?: string | null;
   replies?: CommunityPost[];
   repliesNextCursor?: string | null;
+  discussionTitle?: string;
+  resourceId?: string;
 };
 export type ResourceCommentsReply = { items: CommunityPost[]; nextCursor: string | null; discussionUrl?: string };
 export type FeedbackIssue = {
@@ -89,9 +91,61 @@ export async function communityWrite<T>(path: string, method: "POST" | "PATCH" |
   if (sessionState.status !== "ready") await loadCommunitySession();
   const csrf = sessionState.session?.csrf ?? "";
   if (!csrf) throw new CommunityApiError("社区登录状态或 CSRF 校验已失效。请重新登录后再提交。", 401);
-  const headers = new Headers({ "Content-Type": "application/json" });
-  headers.set("x-community-csrf", csrf);
-  return communityRequest<T>(path, { method, headers, ...(payload === undefined ? {} : { body: JSON.stringify(payload) }) });
+  const send = (token: string) => {
+    const headers = new Headers({ "Content-Type": "application/json" });
+    headers.set("x-community-csrf", token);
+    return communityRequest<T>(path, { method, headers, ...(payload === undefined ? {} : { body: JSON.stringify(payload) }) });
+  };
+  try {
+    return await send(csrf);
+  } catch (error) {
+    if (error instanceof CommunityApiError && error.status === 403 && error.code === "COMMUNITY_CSRF_MISMATCH") {
+      await loadCommunitySession(true);
+      const refreshedCsrf = sessionState.session?.csrf ?? "";
+      if (refreshedCsrf) return await send(refreshedCsrf);
+    }
+    if (error instanceof CommunityApiError && error.status === 401) {
+      void loadCommunitySession(true);
+    }
+    throw error;
+  }
+}
+
+const authNoticeMessages: Record<string, string> = {
+  github_cancelled: "已取消 GitHub 授权。",
+  github_not_linked: "此 GitHub 账号尚未绑定工作台成员账号。",
+  identity_conflict: "此 GitHub 身份或工作台账号已绑定其他账号，请先解除原有绑定。",
+  session_changed: "登录身份已变化，请确认当前账号后重试。",
+  account_disabled: "绑定的工作台账号已停用。",
+  not_configured: "社区服务尚未完成 GitHub 安全配置。",
+  github_unavailable: "GitHub 登录暂时不可用，请稍后重试。",
+};
+
+export function consumeAuthNotice(): string {
+  if (typeof window === "undefined") return "";
+  const url = new URL(window.location.href);
+  const code = url.searchParams.get("authNotice");
+  if (!code) return "";
+  url.searchParams.delete("authNotice");
+  const next = `${url.pathname}${url.search}${url.hash}`;
+  window.history.replaceState(null, "", next || "/");
+  return Object.hasOwn(authNoticeMessages, code) ? authNoticeMessages[code] : "";
+}
+
+export function plainExcerpt(body: string, maxLength = 180): string {
+  const cleaned = body
+    .replace(/\r\n/g, "\n")
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/\n*---\n关联作品：\[[^\]]*\]\([^)]*\)\s*$/g, "")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/^>\s?/gm, "")
+    .replace(/[`*_~]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!cleaned) return "";
+  return cleaned.length > maxLength ? `${cleaned.slice(0, maxLength - 1).trimEnd()}…` : cleaned;
 }
 export function communityLoginUrl(returnTo: string, intent: "community" | "link" = "community") {
   const safeReturn = /^\/(?:account|feedback|profile|resources)(?:\/|\?|$)/.test(returnTo) && !returnTo.startsWith("//") ? returnTo : "/account/";
