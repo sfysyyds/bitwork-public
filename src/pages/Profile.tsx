@@ -4,7 +4,7 @@ import AccountMenu from "../components/AccountMenu";
 import { Brand } from "../components/Brand";
 import { UserAvatar } from "../community/AuthorBadge";
 import MarkdownText from "../community/MarkdownText";
-import { communityRequest, plainExcerpt, type CommunityPost, type FeedbackIssue, type GitHubUser } from "../community/api";
+import { appendUnique, communityRequest, plainExcerpt, type CommunityPost, type FeedbackIssue, type GitHubUser } from "../community/api";
 import { sitePath } from "../site-path";
 import "../styles/community.css";
 
@@ -27,8 +27,8 @@ export default function ProfilePage() {
       const next = await communityRequest<Profile>(`profiles/${encodeURIComponent(id)}?after=${encodeURIComponent(profile.nextCursor)}`);
       setProfile(current => current ? {
         ...current,
-        feedback: [...current.feedback, ...next.feedback.filter(issue => !current.feedback.some(existing => existing.id === issue.id))],
-        comments: [...current.comments, ...next.comments.filter(post => !current.comments.some(existing => existing.id === post.id))],
+        feedback: appendUnique(current.feedback, next.feedback),
+        comments: appendUnique(current.comments, next.comments),
         nextCursor: next.nextCursor,
       } : next);
     } catch (reason) { setError(reason instanceof Error ? reason.message : "无法读取更多公开活动。"); }

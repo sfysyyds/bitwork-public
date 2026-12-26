@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 
 import { ArrowUpRight, Send, Trash2 } from "lucide-react";
 import { AuthorLink } from "./AuthorBadge";
 import MarkdownText from "./MarkdownText";
-import { communityActorKey, communityRequest, communityWrite, safeExternalUrl, type CommunityPost, type ResourceCommentsReply, useCommunitySession } from "./api";
+import { appendUnique, communityActorKey, communityRequest, communityWrite, safeExternalUrl, type CommunityPost, type ResourceCommentsReply, useCommunitySession } from "./api";
 import { usePendingComposer } from "./usePendingComposer";
 import { sitePath } from "../site-path";
 
@@ -36,11 +36,11 @@ function CommentEditForm({ actorKey, post, busy, onEdit, onCancel }: { actorKey:
     catch (reason) { if (intent) composer.failed(intent, reason); setError(reason instanceof Error ? reason.message : "修改未确认；内容已保留。相同内容重试会复用请求编号。"); }
   }
   return <form className="community-form" onSubmit={save}>
-    <label>修改评论<textarea value={composer.draft.body} onChange={event => composer.setDraft({ body: event.target.value })} rows={5} maxLength={10000} required disabled={composer.locked}/></label>
+    <label>修改评论<textarea value={composer.draft.body} onChange={event => composer.setDraft({ body: event.target.value })} rows={5} maxLength={10000} required disabled={busy || composer.locked}/></label>
     {composer.locked && <small>上次结果未确认。请保持相同内容重试，避免重复修改。</small>}
     {error && <small role="alert">{error}</small>}
     <div className="community-inline-actions">
-      <button className="community-button primary" disabled={busy || !composer.ready}><Send size={15}/>保存修改</button>
+      <button className="community-button primary" disabled={busy || !composer.ready || !composer.draft.body.trim()}><Send size={15}/>保存修改</button>
       <button className="community-button secondary" type="button" disabled={busy} onClick={onCancel}>取消</button>
       {composer.locked && <button className="community-text-button" type="button" disabled={busy} onClick={() => { if (confirm("确定放弃上次未确认的修改并关闭编辑框吗？")) { composer.discard({ body: post.body }); onCancel(); } }}>放弃重试</button>}
     </div>
@@ -77,15 +77,16 @@ export default function ResourceComments({ resourceId }: { resourceId: string })
   const session = useCommunitySession().session, actorKey = communityActorKey(session), actorId = session?.user?.id ?? "";
   const composer = usePendingComposer<{ body: string; replyTo: string | null }>(`bw-community:resource-comment:${actorKey}:${resourceId}`, { body: "", replyTo: null });
   const [items, setItems] = useState<CommunityPost[]>([]), [cursor, setCursor] = useState<string | null>(null), [discussionUrl, setDiscussionUrl] = useState(""), [loading, setLoading] = useState(true), [busy, setBusy] = useState(false), [error, setError] = useState(""), [replyTargetLogin, setReplyTargetLogin] = useState("");
+  const [readError, setReadError] = useState("");
   const inputRef = useRef<HTMLTextAreaElement>(null);
   async function load(after?: string | null, append = false) {
-    setLoading(true); setError("");
+    setLoading(true); setReadError("");
     try {
       const query = after ? `?after=${encodeURIComponent(after)}` : "";
       const result = await communityRequest<ResourceCommentsReply>(`resources/${encodeURIComponent(resourceId)}/comments${query}`);
-      setItems(old => append ? [...old, ...result.items.filter(post => !old.some(existing => existing.id === post.id))] : result.items);
+      setItems(old => append ? appendUnique(old, result.items) : result.items);
       setCursor(result.nextCursor); if (result.discussionUrl) setDiscussionUrl(safeExternalUrl(result.discussionUrl));
-    } catch (reason) { setError(reason instanceof Error ? reason.message : "评论暂时无法载入。"); }
+    } catch (reason) { setReadError(reason instanceof Error ? reason.message : "评论暂时无法载入。"); }
     finally { setLoading(false); }
   }
   useEffect(() => { void load(); }, [resourceId]);
@@ -103,12 +104,12 @@ export default function ResourceComments({ resourceId }: { resourceId: string })
     const result = await communityRequest<{ items: CommunityPost[]; nextCursor: string | null }>(`resources/${encodeURIComponent(resourceId)}/comments/${encodeURIComponent(parentId)}/replies?after=${encodeURIComponent(repliesCursor)}`);
     setItems(old => old.map(item => item.id === parentId ? {
       ...item,
-      replies: [...(item.replies ?? []), ...result.items.filter(reply => !(item.replies ?? []).some(existing => existing.id === reply.id))],
+      replies: appendUnique(item.replies ?? [], result.items),
       repliesNextCursor: result.nextCursor,
     } : item));
   }
   async function submit(event: FormEvent) {
-    event.preventDefault(); if (busy || !session?.user) return; setBusy(true); setError("");
+    event.preventDefault(); if (busy || loading || (readError && !cursor) || !session?.user) return; setBusy(true); setError("");
     const payload = { body: composer.draft.body.trim(), replyTo: composer.draft.replyTo };
     let intent;
     try {
@@ -149,17 +150,18 @@ export default function ResourceComments({ resourceId }: { resourceId: string })
   }
   return <div className="community-comments-body">
     {discussionUrl && <a className="community-source-link" href={discussionUrl} target="_blank" rel="noopener noreferrer">在 GitHub 查看完整讨论<ArrowUpRight size={14}/></a>}
-    {error && <p className="community-notice is-error" role="alert">{error}<button className="community-text-button" type="button" onClick={() => void load()}>重试</button></p>}
-    <div className="community-post-list">{items.map(post => <DiscussionPost key={post.id} post={post} resourceId={resourceId} rootId={post.id} depth={0} actorId={actorId} actorKey={actorKey} busy={busy} canReply={!!session?.user && !composer.locked} onReply={startReply} onEdit={edit} onDelete={remove} onLoadMoreReplies={loadMoreReplies}/>)}{!items.length && !loading && <p className="community-empty">还没有讨论，欢迎留下第一条评论。</p>}</div>
+    {error && <p className="community-notice is-error" role="alert">{error}</p>}
+    {readError && <p className="community-notice is-error" role="alert">{readError}<button className="community-text-button" type="button" disabled={busy} onClick={() => void load(cursor, !!cursor)}>重新加载</button></p>}
+    <div className="community-post-list">{items.map(post => <DiscussionPost key={post.id} post={post} resourceId={resourceId} rootId={post.id} depth={0} actorId={actorId} actorKey={actorKey} busy={busy} canReply={!!session?.user && !busy && !composer.locked} onReply={startReply} onEdit={edit} onDelete={remove} onLoadMoreReplies={loadMoreReplies}/>)}{!items.length && !loading && !readError && <p className="community-empty">还没有讨论，欢迎留下第一条评论。</p>}</div>
     {loading && <p className="community-help" role="status">正在载入评论…</p>}
-    {cursor && !loading && <button className="community-button secondary community-load-more" type="button" onClick={() => void load(cursor, true)}>加载更多</button>}
+    {cursor && !loading && !readError && <button className="community-button secondary community-load-more" type="button" onClick={() => void load(cursor, true)}>加载更多</button>}
     {session?.user ? <form className="community-card community-form community-comment-form" onSubmit={submit}>
-      {composer.draft.replyTo && <div className="community-reply-banner"><span>正在回复 {replyTargetLogin && replyTargetLogin !== "ghost" ? `@${replyTargetLogin}` : "一条讨论"}</span><button className="community-text-button" type="button" disabled={composer.locked} onClick={() => { composer.setDraft(old => ({ ...old, replyTo: null })); setReplyTargetLogin(""); }}>取消回复</button></div>}
-      <label>{composer.draft.replyTo ? "回复评论" : "参与讨论"}<textarea ref={inputRef} value={composer.draft.body} onChange={event => composer.setDraft(old => ({ ...old, body: event.target.value }))} rows={4} maxLength={10000} required disabled={composer.locked}/></label>
+      {composer.draft.replyTo && <div className="community-reply-banner"><span>正在回复 {replyTargetLogin && replyTargetLogin !== "ghost" ? `@${replyTargetLogin}` : "一条讨论"}</span><button className="community-text-button" type="button" disabled={busy || composer.locked} onClick={() => { composer.setDraft(old => ({ ...old, replyTo: null })); setReplyTargetLogin(""); }}>取消回复</button></div>}
+      <label>{composer.draft.replyTo ? "回复评论" : "参与讨论"}<textarea ref={inputRef} value={composer.draft.body} onChange={event => composer.setDraft(old => ({ ...old, body: event.target.value }))} rows={4} maxLength={10000} required disabled={busy || composer.locked}/></label>
       <small>评论会公开同步到 GitHub；请勿填写密码、令牌或私人译文。</small>
       {composer.locked && <small>上次提交结果未确认；相同内容重试会复用请求编号。</small>}
       <div className="community-inline-actions">
-        <button className="community-button primary" disabled={busy || !composer.ready}><Send size={16}/>{busy ? "正在提交…" : composer.locked ? "用相同内容重试" : "发表评论"}</button>
+        <button className="community-button primary" disabled={loading || (!!readError && !cursor) || busy || !composer.ready || !composer.draft.body.trim()}><Send size={16}/>{busy ? "正在提交…" : composer.locked ? "用相同内容重试" : "发表评论"}</button>
         {composer.locked && <button className="community-button secondary" type="button" disabled={busy} onClick={() => { if (confirm("确定放弃上次未确认的提交记录并清空输入吗？")) { composer.discard({ body: "", replyTo: null }); setReplyTargetLogin(""); } }}>放弃重试并清空</button>}
       </div>
     </form> : <p className="community-notice">请先 <a href={sitePath("account/")}>使用 GitHub 登录</a> 后参与讨论。</p>}

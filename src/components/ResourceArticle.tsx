@@ -1,32 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Images, X } from "lucide-react";
 import ResourceActions from "./ResourceActions";
 import { trackPublicView } from "../site-analytics";
 import type { ResourceItem } from "../types";
 import { sitePath } from "../site-path";
-import { fullImageSrc, resourceImageProps } from "../resource-images";
+import { fullImageSrc, resourceImageProps, resourceCoverStyle, resourceMediaUrl } from "../resource-images";
 import "../styles/community.css";
 import ResourceDiscussion from "../community/ResourceDiscussion";
 
-export function resourceMediaUrl(value: string | undefined) {
-  const url = value?.trim();
-  if (!url) return "";
-  if (url.startsWith("/media/") && !url.startsWith("//")) return sitePath(url);
-  try {
-    const parsed = new URL(url);
-    return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.href : "";
-  } catch {
-    return "";
-  }
-}
-
-export function resourceCoverStyle(id: string): CSSProperties {
-  return { "--resource-cover-transition": `resource-cover-${id.replace(/[^a-zA-Z0-9_-]/g, "-")}` } as CSSProperties;
-}
-
-export function CoverPixels({ src, sizes }: { src: string; sizes: string }) {
+function CoverPixels({ src, sizes }: { src: string; sizes: string }) {
   return [2, 4, 8].map(size => <img key={size} className={`resource-cover-pixels resource-cover-pixels-${size}`} {...resourceImageProps(src, sizes)} alt="" aria-hidden="true" loading="lazy" />);
 }
 
@@ -123,7 +107,7 @@ export default function ResourceArticle({ resource }: { resource: ResourceItem }
           <h2 id="screenshots-title">游戏截图</h2>
           <button className="resource-gallery-stack" type="button" data-count={shots.length} onClick={event => openShot(0, event.currentTarget)} aria-label={`查看全部 ${shots.length} 张 CG`}>
             <span className="resource-gallery-stack-front">
-              <img {...resourceImageProps(shots[0].url, "(max-width: 640px) calc(100vw - 52px), 460px")} alt="" loading="lazy" />
+              <img {...resourceImageProps(shots[0].url, "(max-width: 640px) calc(100vw - 52px), 460px")} alt={shots[0].caption?.trim() || `${resource.title}截图 1`} loading="lazy" />
               <span className="resource-gallery-stack-copy"><span><Images size={17}/>查看全部 CG</span><small>{shots.length} 张<ChevronRight size={16}/></small></span>
             </span>
           </button>
@@ -152,7 +136,7 @@ export default function ResourceArticle({ resource }: { resource: ResourceItem }
       </header>
       {selectedShot && <figure>
         <div className="resource-lightbox-image" data-state={imageState} aria-busy={imageState === "loading"} onClick={event => { if (event.target === event.currentTarget) closeShot(); }}>
-          <img key={`${selectedShot.url}-${imageAttempt}`} src={fullImageSrc(selectedShot.url)} alt={selectedShot.caption || `${resource.title}截图 ${(activeShot ?? 0) + 1}`} decoding="async" onLoad={() => { if (imageRequest.current === currentImageRequest) setImageState("loaded"); }} onError={() => { if (imageRequest.current === currentImageRequest) setImageState("failed"); }} />
+          <img key={`${activeShot}-${selectedShot.url}-${imageAttempt}`} src={fullImageSrc(selectedShot.url)} alt={selectedShot.caption || `${resource.title}截图 ${(activeShot ?? 0) + 1}`} decoding="async" onLoad={() => { if (imageRequest.current === currentImageRequest) setImageState("loaded"); }} onError={() => { if (imageRequest.current === currentImageRequest) setImageState("failed"); }} />
           {imageState === "loading" && <p className="resource-lightbox-loading" role="status" aria-live="polite">正在加载第 {(activeShot ?? 0) + 1} 张截图…</p>}
           {imageState === "failed" && <div className="resource-lightbox-error" role="alert"><span>截图加载失败。</span><button type="button" onClick={retryShot}>重试</button></div>}
         </div>

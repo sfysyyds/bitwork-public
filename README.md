@@ -1,26 +1,26 @@
 # THE NEW BIT public site
 
-This repository contains only the public homepage and resource catalog. It does not contain the translation workbench, account/admin screens, server API, secrets, or Ren'Py source files.
+This repository contains the public homepage, catalog and community UI. The private translation workbench, administration screens, API, credentials and game sources stay outside this repository.
 
 ## Data and media
 
 `npm run snapshot` reads only `GET https://work.bitwork.top/api/site-catalog`. The backend must return only explicitly opted-in public works (`site_public = 1`), an allowlisted `items` array, and its SHA-256 `publicRevision`. The build projects a second allowlist, copies approved image media to `public/media/`, removes only stale generated detail routes/media, and writes `public/publication.json` with `publishId`, `publishedAt`, and `publicRevision`. The publication marker lets the backend verify which publication reached Pages without putting its GitHub token in this repository.
 
-The production catalog is intentionally empty until a formal work is approved for publication. Test resources, their media, and draft Releases are not published here. A backend administrator must explicitly opt a work into the public catalog; saving a draft alone does not publish it. Add only reviewed public records and formal GitHub Releases download links.
+The checked-in resource metadata is a development sample. It is not the live catalog. Never publish test resources, draft Releases or private data.
 
-## Local commands
+## Local checks
 
-Use Node 22 and install this small package in a clean checkout with `npm ci` (do not run install commands while `node_modules` is a junction). Then:
+Use Node 22 or 24 in a clean checkout. Run `npm ci` and then `npm run check`. This builds a temporary copy with synthetic image fixtures, executes the normal publication preflight, builds all routes and runs the regression checks. It neither retrieves live content nor creates a deployable artifact in the checkout.
+
+For a real local preview with approved media, use the following commands in a separate checkout. The snapshot updates generated data from the public API and requires network access. Do not commit the generated files.
 
 ```powershell
-$env:VITE_WORKBENCH_HOST = 'https://bitwork.mossyibex4.chatgpt.site'
+$env:VITE_WORKBENCH_HOST = 'https://work.bitwork.top'
 $env:PAGES_BASE_PATH = '/'
-npm run check:publish
-npm run build
+npm run snapshot
+npm run publish:build
 npm run preview
 ```
-
-`npm run check:snapshot` tests stale-file cleanup, allowlisting, and fail-closed handling. `npm run publish:build` blocks missing/invalid configuration, a missing publication marker, non-public fields, API media URLs, absent assets, unexpected output, or a live backend API reference in static output.
 
 ## Publishing
 

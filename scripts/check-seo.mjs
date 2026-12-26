@@ -24,6 +24,8 @@ try {
   for (const route of routes) {
     const html = await readFile(path.join(dist, route, "index.html"), "utf8");
     const head = html.split("</head>")[0];
+    const optIn = head.indexOf("<style>@view-transition {navigation:auto;}</style>");
+    assert.ok(optIn >= 0 && optIn < head.indexOf('rel="stylesheet"'), "Native navigation must opt in before CSS download");
     assert.equal([...head.matchAll(/rel="canonical"/g)].length, 1);
     assert.ok(head.includes(`href="${origin}${base}${route}"`));
     assert.match(head, /name="description" content="[^"]+"/);

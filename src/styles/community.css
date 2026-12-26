@@ -13,3 +13,20 @@
 .community-discussion-ref{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:760px){.community-page{padding:0 16px}.community-heading{padding:30px 0 20px}.community-account-grid,.community-profile-columns,.community-feedback-layout{grid-template-columns:minmax(0,1fr);gap:10px}.community-session-card{grid-column:auto}.community-header{min-height:60px}.community-header .brand{font-size:.6875rem;letter-spacing:.12em;gap:7px}.community-header-actions{gap:7px}.community-header-actions>a{font-size:.75rem}.community-account-link,.community-account-menu summary{min-height:38px;padding:3px 8px}.community-account-login{max-width:90px}.community-card{padding:14px}.community-pagination .community-button{min-height:40px;padding:8px}.community-public-profile{align-items:flex-start}.resource-discussion{margin-top:24px;padding-top:16px}.community-replies{margin-left:7px;padding-left:8px}}
 @media(prefers-reduced-motion:reduce){.community-page *{scroll-behavior:auto!important}}
+
+.feedback-state{display:inline-flex;align-items:center;gap:7px;color:#a1dec1;font-size:.8125rem;}
+.feedback-state span{font-family:var(--mono-font,monospace);color:#aaaab4;margin-right:3px;}
+.feedback-state::after{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;}
+.feedback-state[data-closed=true]{color:#bdb4de;}
+.community-issue-row:hover{border-color:#50505c;}
+.community-issue-title:hover{text-decoration:underline;text-underline-offset:.2em;}
+.community-feedback-layout .community-section{min-width:0;}
+.community-feedback-layout .community-empty{line-height:1.8;}
+.community-pagination,.community-header,.community-header-actions{flex-wrap:wrap;}
+.community-header{padding-block:8px;}
+.community-notice{overflow-wrap:anywhere;}
+@media(max-width:540px){
+  .community-header-actions .community-account-login,.community-header-actions .community-account-link span{display:none;}
+  .community-heading{padding:32px 0 18px;}
+  .community-feedback-layout .community-section-title{flex-wrap:wrap;}
+}

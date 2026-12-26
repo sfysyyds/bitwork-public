@@ -7,7 +7,7 @@
     "headers": {
       "Content-Security-Policy": {
         "operation": "set",
-        "value": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https://ghproxy.net https://ghfast.top https://gh-proxy.com https://ghproxy.imciel.com https://gh.acmsz.top https://gh.monlor.com; upgrade-insecure-requests"
+        "value": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self'; style-src-elem 'self' 'sha256-TD1pA+c/cmyfKcqiBBSB/AvbWWJT5IntfFgpmb/tlww='; style-src-attr 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https://work.bitwork.top https://ghproxy.net https://ghfast.top https://gh-proxy.com https://ghproxy.imciel.com https://gh.acmsz.top https://gh.monlor.com; upgrade-insecure-requests"
       },
       "X-Content-Type-Options": { "operation": "set", "value": "nosniff" },
       "X-Frame-Options": { "operation": "set", "value": "DENY" },

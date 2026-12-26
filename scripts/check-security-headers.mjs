@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { applyResponseHeaderRule, responseHeaderRule } from "./security-header-rule-adapter.mjs";
@@ -19,6 +20,10 @@ assert.equal(responseHeaderRule.expression, '(http.host eq "bitwork.top" and ssl
 assert.deepEqual(directives["script-src"], ["'self'"]);
 assert.deepEqual(directives["style-src"], ["'self'"]);
 assert.deepEqual(directives["style-src-attr"], ["'unsafe-inline'"]);
+assert.ok(directives["connect-src"].includes("https://work.bitwork.top"), "Allow the community and metrics API");
+assert.ok(!directives["connect-src"].some(value => value === "https:" || value.includes("*")));
+const transitionRule = "@view-transition {navigation:auto;}";
+assert.deepEqual(directives["style-src-elem"], ["'self'", `'sha256-${createHash("sha256").update(transitionRule).digest("base64")}'`]);
 assert.deepEqual(directives["object-src"], ["'none'"]);
 assert.equal(response.headers.get("Strict-Transport-Security"), "max-age=31536000");
 assert.equal(response.headers.get("X-Content-Type-Options"), "nosniff");

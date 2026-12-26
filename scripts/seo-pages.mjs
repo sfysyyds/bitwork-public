@@ -16,8 +16,8 @@ export default function seoPages({ root, base, updatedAt }) {
     async buildStart() {
       const { items } = JSON.parse(await readFile(path.join(root, "src/data/resources.json"), "utf8"));
       pages = [
-        { file: "index.html", route: "", title: "新位元汉化组 THE NEW BIT｜汉化补丁下载", description: `新位元汉化组（THE NEW BIT）的汉化作品发布站。浏览${items.map(item => item.english ? `${item.title}（${item.english}）` : item.title).join("、") || "已发布作品"}的中文汉化补丁，查看版本、游戏截图、安装说明与更新记录。` },
-        { file: "resources/index.html", route: "resources/", title: "汉化补丁下载与作品目录｜新位元汉化组", description: `新位元汉化组已发布的${items.map(item => item.english ? `${item.title}（${item.english}）` : item.title).join("、") || "游戏"}汉化补丁。按作品查看补丁下载、当前版本、游戏截图、安装说明和更新记录。` },
+        { file: "index.html", route: "", title: "新位元汉化组 THE NEW BIT｜汉化补丁下载", description: `新位元汉化组（THE NEW BIT）的视觉小说汉化作品发布站。浏览${items.map(item => item.english ? `${item.title}（${item.english}）` : item.title).join("、") || "已发布作品"}的中文汉化补丁，查看游戏截图、安装说明与更新记录，也可以在作品讨论区分享体验或提交勘误。` },
+        { file: "resources/index.html", route: "resources/", title: "视觉小说汉化补丁下载与作品目录｜新位元汉化组 THE NEW BIT", description: `新位元汉化组已发布的${items.map(item => item.english ? `${item.title}（${item.english}）` : item.title).join("、") || "游戏"}汉化补丁。搜索中文名、英文名、类型或版本，查看各作品的补丁下载、游戏截图、安装说明和更新记录。` },
         { file: "account/index.html", route: "account/", title: "账号与社区｜新位元汉化组", description: "通过 GitHub 参与社区；内部成员使用管理员创建的 Bitwork 账号登录工作台。", noindex: true },
         { file: "feedback/index.html", route: "feedback/", title: "意见反馈｜新位元汉化组", description: "查看和提交汉化资源的错误反馈与建议。", noindex: true },
         { file: "profile/index.html", route: "profile/", title: "社区成员｜新位元汉化组", description: "查看 GitHub 社区成员的公开资料与参与记录。", noindex: true },
@@ -25,7 +25,7 @@ export default function seoPages({ root, base, updatedAt }) {
           const name = `${item.title}${item.english ? `（${item.english}）` : ""}`;
           const version = item.version?.trim() ? ` ${item.version.trim()}` : "";
           const sections = [item.downloadUrl && "补丁下载", item.installation?.trim() && "安装说明", item.screenshots?.length && "游戏截图", item.changelog?.trim() && "更新记录"].filter(Boolean);
-          return { file: `resources/${item.id}/index.html`, route: `resources/${item.id}/`, title: `${item.english || item.title} 汉化补丁${item.downloadUrl ? "下载" : "与介绍"}${item.english ? `｜${item.title}` : ""}${version} - 新位元汉化组`, description: `${name}汉化补丁${version}，由新位元汉化组（THE NEW BIT）制作。${sections.length ? `本页提供${sections.join("、")}。` : "查看作品介绍与版本资料。"}`, item };
+          return { file: `resources/${item.id}/index.html`, route: `resources/${item.id}/`, title: `${item.english || item.title} 汉化补丁${item.downloadUrl ? "下载" : "与介绍"}${item.english ? `｜${item.title}` : ""}${version} - 新位元汉化组`, description: `${name}汉化补丁${version}，由新位元汉化组（THE NEW BIT）制作。${sections.length ? `本页提供${sections.join("、")}。` : "查看作品介绍与版本资料。"}欢迎参与作品讨论，反馈译文或安装问题。`, item };
         }),
       ].map(page => ({ ...page, description: page.description.replace(/\s+/g, " ").slice(0, 200), url: `${origin}${base}${page.route}` }));
       const outfile = path.join(root, ".vite-cache/seo-render.mjs");
@@ -53,6 +53,8 @@ export default function seoPages({ root, base, updatedAt }) {
       };
       const image = page.item?.coverUrl ? (page.item.coverUrl.startsWith("/media/") ? `${origin}${base}${page.item.coverUrl.slice(1)}` : page.item.coverUrl) : null;
       const tags = [
+        // Opt in before the external CSS arrives, including on a cold navigation.
+        { tag: "style", children: "@view-transition {navigation:auto;}", injectTo: "head-prepend" },
         { tag: "link", attrs: { rel: "icon", type: "image/png", sizes: "96x96", href: `${origin}${base}favicon-96.png` } },
         { tag: "meta", attrs: { name: "description", content: page.description } },
         { tag: "meta", attrs: { name: "robots", content: page.noindex ? "noindex, follow" : "index, follow, max-image-preview:large" } },

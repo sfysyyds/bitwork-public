@@ -60,13 +60,14 @@ export function loadCommunitySession(force = false): Promise<void> {
   if (sessionRequest) return sessionRequest;
   if (!force && (sessionState.status === "ready" || sessionState.status === "error")) return Promise.resolve();
   emit({ status: "loading", session: sessionState.session, error: "" });
-  sessionRequest = communityRequest<CommunitySession>("session")
-    .then(session => emit({ status: "ready", session, error: "" }))
-    .catch(error => emit({ status: "error", session: null, error: message(error) }))
-    .finally(() => { sessionRequest = null; });
-  return sessionRequest;
+  const request = communityRequest<CommunitySession>("session")
+    .then(session => { if (sessionRequest === request) emit({ status: "ready", session, error: "" }); })
+    .catch(error => { if (sessionRequest === request) emit({ status: "error", session: null, error: message(error) }); })
+    .finally(() => { if (sessionRequest === request) sessionRequest = null; });
+  sessionRequest = request;
+  return request;
 }
-export function setCommunitySession(session: CommunitySession | null) { emit({ status: "ready", session, error: "" }); }
+export function setCommunitySession(session: CommunitySession | null) { sessionRequest = null; emit({ status: "ready", session, error: "" }); }
 
 export function communityRequestUrl(path: string) {
   const root = workbenchUrl("/api/community/");
@@ -76,19 +77,28 @@ export function communityRequestUrl(path: string) {
 export function communityConfigured() { return !!workbenchUrl("/api/community/"); }
 export async function communityRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   const url = communityRequestUrl(path);
+  const writing = !!init.method && init.method !== "GET";
   let response: Response;
   try {
     response = await fetch(url, { ...init, credentials: "include", headers: init.headers, signal: init.signal ?? AbortSignal.timeout(25_000) });
   } catch {
-    throw new CommunityApiError("连接社区服务失败；草稿仍保存在本机，可以使用相同请求重试。", 0);
+    throw new CommunityApiError(writing ? "连接中断，提交结果未确认。请核对后用相同内容重试。" : "无法连接社区服务，请稍后重试。", 0);
   }
   let value: any = null;
   try { value = await response.json(); } catch { /* An unavailable backend may return a non-JSON error page. */ }
   if (!response.ok) throw new CommunityApiError(typeof value?.error === "string" ? value.error : `社区服务暂不可用（HTTP ${response.status}）。`, response.status, value?.code);
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new CommunityApiError(writing ? "未收到有效的提交回执，请核对后用相同内容重试。" : "社区服务返回了无效数据，请重试。", 502);
+  }
   return value as T;
 }
 export async function communityWrite<T>(path: string, method: "POST" | "PATCH" | "DELETE", payload?: unknown): Promise<T> {
+  const previous = sessionState.session;
   if (sessionState.status !== "ready") await loadCommunitySession();
+  const actor = communityActorKey(sessionState.session);
+  if (previous && communityActorKey(previous) !== actor) {
+    throw new CommunityApiError("登录账号已切换，请确认当前身份后再操作。", 409, "SESSION_CHANGED");
+  }
   const csrf = sessionState.session?.csrf ?? "";
   if (!csrf) throw new CommunityApiError("社区登录状态或 CSRF 校验已失效。请重新登录后再提交。", 401);
   const send = (token: string) => {
@@ -102,6 +112,9 @@ export async function communityWrite<T>(path: string, method: "POST" | "PATCH" |
     if (error instanceof CommunityApiError && error.status === 403 && error.code === "COMMUNITY_CSRF_MISMATCH") {
       await loadCommunitySession(true);
       const refreshedCsrf = sessionState.session?.csrf ?? "";
+      if (refreshedCsrf && actor !== communityActorKey(sessionState.session)) {
+        throw new CommunityApiError("登录账号已切换，请确认当前身份后再操作。", 409, "SESSION_CHANGED");
+      }
       if (refreshedCsrf) return await send(refreshedCsrf);
     }
     if (error instanceof CommunityApiError && error.status === 401) {
@@ -159,6 +172,17 @@ export function safeExternalUrl(value: string | undefined) {
 }
 function message(error: unknown) { return error instanceof Error ? error.message : "社区服务暂不可用。"; }
 
+export function appendUnique<T extends { id: string }>(current: T[], incoming: T[]): T[] {
+  const seen = new Set(current.map(item => item.id));
+  const result = [...current];
+  for (const item of incoming) {
+    if (seen.has(item.id)) continue;
+    seen.add(item.id);
+    result.push(item);
+  }
+  return result;
+}
+
 type PendingWrite<T> = { requestId: string; fingerprint: string; payload: T; uncertain: boolean };
 export function readPendingWrite<T>(key: string): PendingWrite<T> | null {
   try { const value = sessionStorage.getItem(key); return value ? JSON.parse(value) as PendingWrite<T> : null; } catch { return null; }
@@ -170,6 +194,11 @@ export function writeRequestId<T>(key: string, payload: T, existing: PendingWrit
   try { sessionStorage.setItem(key, JSON.stringify(next)); } catch { /* In-memory pending state still prevents same-view duplicate retries. */ }
   return next;
 }
+export function isUnconfirmedWrite(error: unknown) {
+  return !(error instanceof CommunityApiError) || error.status === 0 || error.status >= 500 ||
+    error.code === "COMMUNITY_RESULT_UNCERTAIN" || error.code === "COMMUNITY_REQUEST_CONFLICT";
+}
+
 export function markWriteUncertain<T>(key: string, pending: PendingWrite<T>) {
   const next = { ...pending, uncertain: true };
   try { sessionStorage.setItem(key, JSON.stringify(next)); } catch { /* Keep the live form usable without session storage. */ }
