@@ -25,6 +25,12 @@ for (const pathname of ["/", "/resources", "/resources/", "/account/", "/feedbac
   const missing = ["/not-found", "/resources/%E0%A4%A/", "/resources/not-a-real-id/"].includes(pathname);
   assert.equal(html.includes('class="resources-list-heading"'), catalog, pathname);
   assert.equal(html.includes("未找到这项资源"), missing, pathname);
+  if (catalog && items.length) {
+    assert.match(html, /type="search"/);
+    assert.match(html, /aria-label="列表视图"/);
+    assert.equal((html.match(/class="resources-card"/g) ?? []).length, items.length);
+    assert.doesNotMatch(html, /resource-cover-pixels/, "listing should not render extra filtered cover copies");
+  }
   if (["/account/", "/feedback/", "/profile/"].includes(pathname)) assert.match(html, /class="community-heading"/);
 }
 const markdown = renderToStaticMarkup(createElement(MarkdownText, { children: "![tracker](https://tracker.example/pixel.png)\n\n<img src=\"https://tracker.example/raw.png\">" }));

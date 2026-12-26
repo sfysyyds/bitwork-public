@@ -13,7 +13,8 @@ async function start() {
   else if (route.kind === "account") { const { default: Page } = await import("./pages/Account"); page = <Page/>; }
   else if (route.kind === "feedback") { const { default: Page } = await import("./pages/Feedback"); page = <Page/>; }
   else if (route.kind === "profile") { const { default: Page } = await import("./pages/Profile"); page = <Page/>; }
-  else { const { default: Page } = await import("./pages/Resources"); page = <Page id={route.kind === "resource-detail" ? route.id : undefined}/>; }
+  else if (route.kind === "resources") { const { default: Page } = await import("./pages/Resources"); page = <Page/>; }
+  else { const { default: Page } = await import("./pages/ResourceDetail"); page = <Page id={route.id}/>; }
   const app = <PageFrame home={route.kind === "home"}>{page}</PageFrame>;
   if (root.dataset.prerendered === "true") hydrateRoot(root, app);
   else createRoot(root).render(app);

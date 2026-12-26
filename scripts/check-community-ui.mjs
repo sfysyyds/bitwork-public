@@ -137,6 +137,40 @@ try {
   else globalThis.sessionStorage = originalStorage;
 }
 
+// Ambiguous responses retain identity and payload. Never retry a stale write as another user.
+assert.deepEqual(api.appendUnique([{ id: "1" }], [{ id: "1" }, { id: "2" }, { id: "2" }]), [{ id: "1" }, { id: "2" }]);
+assert.ok(api.isUnconfirmedWrite(new api.CommunityApiError("still pending", 409, "COMMUNITY_RESULT_UNCERTAIN")));
+assert.equal(api.isUnconfirmedWrite(new api.CommunityApiError("invalid", 422)), false);
+const draft = { body: "draft" };
+const intent = api.markWriteUncertain("test", api.writeRequestId("test", draft, null));
+assert.equal(api.writeRequestId("test", draft, intent).requestId, intent.requestId);
+assert.throws(() => api.writeRequestId("test", { body: "changed" }, intent));
+try {
+  let writes = 0;
+  globalThis.fetch = async url => {
+    if (String(url).endsWith("/session")) return Response.json({ user: { id: "2" }, csrf: "new-actor" });
+    writes++;
+    return Response.json({ code: "COMMUNITY_CSRF_MISMATCH" }, { status: 403 });
+  };
+  await assert.rejects(api.communityWrite("feedback", "POST", draft), error => error.code === "SESSION_CHANGED");
+  assert.equal(writes, 1);
+  globalThis.fetch = async () => new Response("<html>proxy page</html>");
+  await assert.rejects(api.communityWrite("feedback", "POST", draft), error => error.status === 502 && api.isUnconfirmedWrite(error));
+  let release;
+  globalThis.fetch = () => new Promise(resolve => { release = resolve; });
+  const slow = api.loadCommunitySession(true);
+  api.setCommunitySession({ user: { id: "3" }, csrf: "current" });
+  release(Response.json({ user: { id: "2" }, csrf: "stale" }));
+  await slow;
+  globalThis.fetch = async (_, init) => {
+    assert.equal(new Headers(init.headers).get("x-community-csrf"), "current");
+    return Response.json({ ok: true });
+  };
+  await api.communityWrite("feedback", "POST", draft);
+} finally {
+  globalThis.fetch = originalFetch;
+}
+
 const commentsSrc = readFileSync(path.join(root, "src/community/ResourceComments.tsx"), "utf8");
 assert.match(commentsSrc, /\{editing\s*\?\s*<CommentEditForm\b/);
 
@@ -146,4 +180,5 @@ console.log(JSON.stringify({
   csrfAutoRetry: true,
   ghostAvatarSafe: true,
   lazyEditComposer: true,
+  uncertainWriteAndSessionRaces: true,
 }));

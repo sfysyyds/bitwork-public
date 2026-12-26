@@ -1,4 +1,4 @@
-import type { SyntheticEvent } from "react";
+import type { CSSProperties, SyntheticEvent } from "react";
 import images from "./data/images.json";
 import { sitePath } from "./site-path";
 
@@ -29,4 +29,20 @@ export function resourceImageProps(url: string, sizes: string) {
 export function fullImageSrc(url: string) {
   const source = manifest[url]?.fullUrl || url;
   return source.startsWith("/media/") ? sitePath(source) : source;
+}
+
+export function resourceMediaUrl(value: string | undefined) {
+  const url = value?.trim();
+  if (!url) return "";
+  if (url.startsWith("/media/") && !url.startsWith("//")) return sitePath(url);
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.href : "";
+  } catch {
+    return "";
+  }
+}
+
+export function resourceCoverStyle(id: string): CSSProperties {
+  return { "--resource-cover-transition": `resource-cover-${id.replace(/[^a-zA-Z0-9_-]/g, "-")}` } as CSSProperties;
 }

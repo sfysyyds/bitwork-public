@@ -1,3 +1,4 @@
+import ResourceDetail from "./pages/ResourceDetail";
 import Home from "./pages/Home";
 import Resources from "./pages/Resources";
 import PageFrame from "./components/PageFrame";
@@ -8,5 +9,5 @@ import ProfilePage from "./pages/Profile";
 
 export default function App({ pathname }: { pathname: string }) {
   const route = pageRoute(pathname);
-  return <PageFrame home={route.kind === "home"}>{route.kind === "home" ? <Home/> : route.kind === "account" ? <AccountPage/> : route.kind === "feedback" ? <FeedbackPage/> : route.kind === "profile" ? <ProfilePage/> : <Resources id={route.kind === "resources" ? undefined : route.id}/>}</PageFrame>;
+  return <PageFrame home={route.kind === "home"}>{route.kind === "home" ? <Home/> : route.kind === "account" ? <AccountPage/> : route.kind === "feedback" ? <FeedbackPage/> : route.kind === "profile" ? <ProfilePage/> : route.kind === "resources" ? <Resources/> : <ResourceDetail id={route.id}/>}</PageFrame>;
 }
